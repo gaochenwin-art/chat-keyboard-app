@@ -1,0 +1,76 @@
+name: Build unsigned IPA
+
+# 手动触发，或推送到 main 时自动编译。
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    name: Build ChatKeyboard (unsigned)
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Generate app icon if missing
+        run: |
+          python3 - << 'PY'
+          import os, struct, zlib
+          p='App/Assets.xcassets/AppIcon.appiconset/icon-1024.png'
+          if not os.path.exists(p):
+              w=h=1024
+              raw=b''.join(b'\x00'+bytes([255,150,190])*w for _ in range(h))
+              def chunk(t,d):
+                  c=struct.pack('>I',len(d))+t+d
+                  return c+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
+              png=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b'')
+              open(p,'wb').write(png)
+              print('icon generated')
+          PY
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build (code signing disabled)
+        run: |
+          xcodebuild \
+            -project ChatKeyboard.xcodeproj \
+            -scheme ChatKeyboard \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          APP_PATH="build/Build/Products/Release-iphoneos/ChatKeyboard.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "找不到编译产物：$APP_PATH"
+            find build -name "*.app" -maxdepth 6 || true
+            exit 1
+          fi
+          # 确认键盘扩展已嵌入
+          ls -la "$APP_PATH/PlugIns" || echo "警告：PlugIns 目录不存在，键盘扩展可能未嵌入"
+          rm -rf Payload ChatKeyboard-unsigned.ipa
+          mkdir Payload
+          cp -R "$APP_PATH" Payload/
+          zip -r ChatKeyboard-unsigned.ipa Payload
+          ls -lh ChatKeyboard-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChatKeyboard-unsigned-ipa
+          path: ChatKeyboard-unsigned.ipa
+          if-no-files-found: error

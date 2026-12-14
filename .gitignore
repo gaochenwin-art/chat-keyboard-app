@@ -1,0 +1,7 @@
+# XcodeGen 生成的工程与编译产物不入库
+*.xcodeproj/
+build/
+Payload/
+*.ipa
+.DS_Store
+xcuserdata/
