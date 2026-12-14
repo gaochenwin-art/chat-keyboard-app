@@ -15,6 +15,10 @@ final class KeyboardViewModel: ObservableObject {
     @Published var hasFullAccess = false
     @Published var isConfigured = false
     @Published var needsInputModeSwitchKey = true
+    @Published var showConfig = false
+    @Published var configBaseURL = SharedStore.defaultBaseURL
+    @Published var configModel = SharedStore.defaultModel
+    @Published var configAPIKey = ""
 
     /// 由 KeyboardViewController 注入的系统动作。
     var onInsertText: ((String) -> Void)?
@@ -33,6 +37,9 @@ final class KeyboardViewModel: ObservableObject {
         store.reload()
         styles = store.allStyles
         isConfigured = store.isAPIConfigured
+        configBaseURL = store.apiBaseURL
+        configModel = store.apiModel
+        configAPIKey = store.apiKey
         if !styles.contains(where: { $0.id == selectedStyle.id }) {
             selectedStyle = store.defaultStyle
         }
@@ -92,6 +99,26 @@ final class KeyboardViewModel: ObservableObject {
                     errorMessage = error.localizedDescription
                 }
             }
+        }
+    }
+
+    /// 键盘内直接保存接口配置（自签丢 App Group 时的兜底：
+    /// 配置存在键盘自己的容器里，不依赖主 App 共享）。
+    func saveConfigFromKeyboard() {
+        store.saveAPIConfig(baseURL: configBaseURL, model: configModel, apiKey: configAPIKey)
+        isConfigured = store.isAPIConfigured
+        if isConfigured {
+            showConfig = false
+            errorMessage = nil
+        } else {
+            errorMessage = "地址、模型和 Key 都要填好，Key 不能是空的。"
+        }
+    }
+
+    /// 把剪贴板里的内容粘贴为 API Key（方便先在别处复制好 Key）。
+    func pasteKeyFromClipboard() {
+        if let text = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
+            configAPIKey = text
         }
     }
 

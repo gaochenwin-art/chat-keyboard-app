@@ -38,6 +38,13 @@ struct KeyboardView: View {
             Spacer()
 
             Button {
+                viewModel.showConfig.toggle()
+            } label: {
+                Image(systemName: "gearshape")
+            }
+            .accessibilityLabel("接口设置")
+
+            Button {
                 viewModel.readClipboard()
             } label: {
                 Image(systemName: "arrow.clockwise")
@@ -113,12 +120,8 @@ struct KeyboardView: View {
                 title: "需要开启完全访问",
                 message: "设置 → 通用 → 键盘 → 键盘 → 回复键盘 → 打开「允许完全访问」。不开的话键盘上不了网、读不到复制的话。"
             )
-        } else if !viewModel.isConfigured {
-            notice(
-                icon: "key.slash",
-                title: "AI 接口还没配置好",
-                message: "打开「回复键盘」App，在「设置」页填好接口地址、模型名和 API Key，再回来生成。"
-            )
+        } else if viewModel.showConfig || !viewModel.isConfigured {
+            configForm
         } else if viewModel.isLoading {
             VStack(spacing: 10) {
                 ProgressView()
@@ -194,6 +197,56 @@ struct KeyboardView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    /// 键盘内配置表单：自签丢 App Group 共享时，在这里填一次即可。
+    private var configForm: some View {
+        ScrollView {
+            VStack(spacing: 8) {
+                Text("在这里填一次接口就能用了")
+                    .font(.subheadline.bold())
+                TextField("接口地址", text: $viewModel.configBaseURL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .padding(8)
+                    .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
+                TextField("模型名", text: $viewModel.configModel)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .padding(8)
+                    .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
+                HStack(spacing: 8) {
+                    SecureField("API Key", text: $viewModel.configAPIKey)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .padding(8)
+                        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
+                    Button("粘贴Key") {
+                        viewModel.pasteKeyFromClipboard()
+                    }
+                    .font(.subheadline.bold())
+                    .foregroundStyle(.pink)
+                }
+                if let errorMessage = viewModel.errorMessage {
+                    Text(errorMessage)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+                Button {
+                    viewModel.saveConfigFromKeyboard()
+                } label: {
+                    Text("保存并开始用")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 9)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.pink)
+                Text("先复制好 Key，再点「粘贴Key」。只填这一次。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 
