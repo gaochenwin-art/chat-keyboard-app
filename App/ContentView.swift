@@ -1,10 +1,12 @@
 import SwiftUI
+import UIKit
 
 struct ContentView: View {
     @StateObject private var store = PresetStore()
     private let engine = HapticsEngine()
     private let keepAlive = BackgroundKeepAlive()
     @AppStorage("backgroundKeepAlive") private var backgroundKeepAlive = true
+    @AppStorage("autoOpenURL") private var autoOpenURL = ""
 
     @State private var frequency: Double = 8
     @State private var intensity: Double = 70
@@ -24,7 +26,7 @@ struct ContentView: View {
     enum EditField: Identifiable {
         case frequency, intensity
         var id: Int { hashValue }
-        var title: String { self == .frequency ? "输入频率（1-50 次/秒）" : "输入强度（0-100）" }
+        var title: String { self == .frequency ? "输入频率（1-170 次/秒）" : "输入强度（0-100）" }
     }
 
     private let pink = Color(red: 1, green: 0.35, blue: 0.55)
@@ -44,6 +46,7 @@ struct ContentView: View {
                     memorySection
                     durationRow
                     backgroundToggle
+                    urlSetting
                     if !engine.supportsHaptics {
                         Text("这台设备不支持 Core Haptics 振动")
                             .font(.footnote).foregroundStyle(.orange)
@@ -143,8 +146,8 @@ struct ContentView: View {
     private var sliders: some View {
         VStack(spacing: 18) {
             sliderRow(title: "频率", valueText: "\(Int(frequency)) 次/秒",
-                      value: $frequency, range: 1...50, step: 1,
-                      low: "1", high: "50") { editField = .frequency; editText = "\(Int(frequency))" }
+                      value: $frequency, range: 1...170, step: 1,
+                      low: "1", high: "170") { editField = .frequency; editText = "\(Int(frequency))" }
             sliderRow(title: "强度", valueText: "\(Int(intensity))",
                       value: $intensity, range: 0...100, step: 1,
                       low: "0", high: "100") { editField = .intensity; editText = "\(Int(intensity))" }
@@ -245,6 +248,30 @@ struct ContentView: View {
         }
     }
 
+    private var urlSetting: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("开启振动自动打开网址").font(.headline)
+            TextField("填网址，留空则不打开，如 example.com", text: $autoOpenURL)
+                .keyboardType(.URL)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled(true)
+                .padding(12)
+                .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.08)))
+            Text("点「开始振动」时自动打开，没写协议会自动补 https://")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 18).fill(.white.opacity(0.07)))
+    }
+
+    private func openAutoURL() {
+        var text = autoOpenURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        if !text.contains("://") { text = "https://" + text }
+        guard let url = URL(string: text) else { return }
+        UIApplication.shared.open(url)
+    }
+
     private func capsule(_ text: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(text).font(.subheadline)
@@ -277,6 +304,7 @@ struct ContentView: View {
         playing = engine.isPlaying
         if playing {
             if backgroundKeepAlive { keepAlive.start() }
+            openAutoURL()
             scheduleStop()
             withAnimation(.linear(duration: 1.2).repeatForever(autoreverses: false)) {
                 ripplePhase = 1
@@ -305,7 +333,7 @@ struct ContentView: View {
         defer { editField = nil }
         guard let v = Double(editText) else { return }
         switch editField {
-        case .frequency: frequency = min(max(v.rounded(), 1), 50)
+        case .frequency: frequency = min(max(v.rounded(), 1), 170)
         case .intensity: intensity = min(max(v.rounded(), 0), 100)
         case .none: break
         }

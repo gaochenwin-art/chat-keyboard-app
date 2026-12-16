@@ -10,7 +10,7 @@ enum VibeMode: String, Codable, CaseIterable {
 struct VibePreset: Identifiable, Codable, Equatable {
     var id = UUID()
     var name: String
-    var frequency: Double   // 次/秒 1...50
+    var frequency: Double   // 次/秒 1...170
     var intensity: Double   // 0...100
     var sharpness: Double   // 0...1 柔和...清脆
     var mode: VibeMode = .pulse
@@ -23,7 +23,7 @@ extension VibePreset {
         VibePreset(name: "轻敲", frequency: 3,  intensity: 35,  sharpness: 0.8,  mode: .pulse),
         VibePreset(name: "心跳", frequency: 1,  intensity: 80,  sharpness: 0.2,  mode: .heartbeat),
         VibePreset(name: "脉冲", frequency: 8,  intensity: 70,  sharpness: 0.75, mode: .pulse),
-        VibePreset(name: "强震", frequency: 50, intensity: 100, sharpness: 0.5,  mode: .continuous),
+        VibePreset(name: "强震", frequency: 170, intensity: 100, sharpness: 0.5,  mode: .continuous),
         VibePreset(name: "波浪", frequency: 6,  intensity: 85,  sharpness: 0.3,  mode: .wave),
     ]
 }

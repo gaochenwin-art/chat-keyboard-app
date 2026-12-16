@@ -94,6 +94,17 @@ final class HapticsEngine {
         var events: [CHHapticEvent] = []
         var curves: [CHHapticParameterCurve] = []
 
+        if frequency > 50 {
+            // 超高频：transient 排不下，自动切持续振动；
+            // 频率越高强度映射越强、锐度越拉满，逼近手机极限手感
+            let t = min(max((frequency - 50) / 120, 0), 1)  // 50→0, 170→1
+            let mappedIntensity = min(1, inten * Float(0.7 + 0.3 * t) + Float(0.15 * t))
+            let mappedSharpness = min(1, sharp + Float(0.4 * t))
+            events.append(CHHapticEvent(eventType: .hapticContinuous,
+                                        parameters: params(mappedIntensity, mappedSharpness),
+                                        relativeTime: 0, duration: 2.0))
+            return try CHHapticPattern(events: events, parameterCurves: curves)
+        }
         switch mode {
         case .pulse:
             // 2 秒内按频率均匀排 transient，循环播放
