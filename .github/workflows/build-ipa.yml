@@ -1,76 +1,76 @@
 name: Build unsigned IPA
 
-# 手动触发，或推送到 main 时自动编译。
 on:
-  workflow_dispatch:
   push:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   build:
-    name: Build ChatKeyboard (unsigned)
     runs-on: macos-15-intel
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Show Xcode version
-        run: xcodebuild -version
-
-      - name: Generate app icon if missing
+      - name: Generate app icon
         run: |
-          python3 - << 'PY'
-          import os, struct, zlib
-          p='App/Assets.xcassets/AppIcon.appiconset/icon-1024.png'
-          if not os.path.exists(p):
-              w=h=1024
-              raw=b''.join(b'\x00'+bytes([255,150,190])*w for _ in range(h))
-              def chunk(t,d):
-                  c=struct.pack('>I',len(d))+t+d
-                  return c+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
-              png=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b'')
-              open(p,'wb').write(png)
-              print('icon generated')
+          python3 - <<'PY'
+          import struct, zlib, os, math, json
+          S = 1024
+          raw = bytearray()
+          for y in range(S):
+              raw.append(0)
+              for x in range(S):
+                  dx, dy = x - S/2, y - S/2
+                  dist = math.hypot(dx, dy)
+                  # 深色底 + 粉色圆 + 波纹环
+                  r, g, b = 18, 14, 32
+                  if dist < 300:
+                      t = dist / 300
+                      r, g, b = int(255 - 40*t), int(90 - 20*t), int(140 - 30*t)
+                  elif abs(dist - 370) < 10 or abs(dist - 440) < 8:
+                      r, g, b = 255, 110, 165
+                  raw += bytes([r, g, b, 255])
+          def chunk(tag, data):
+              c = struct.pack(">I", len(data)) + tag + data
+              return c + struct.pack(">I", zlib.crc32(tag + data) & 0xffffffff)
+          png = (b"\x89PNG\r\n\x1a\n"
+                 + chunk(b"IHDR", struct.pack(">IIBBBBB", S, S, 8, 6, 0, 0, 0))
+                 + chunk(b"IDAT", zlib.compress(bytes(raw), 6))
+                 + chunk(b"IEND", b""))
+          d = "App/Assets.xcassets/AppIcon.appiconset"
+          os.makedirs(d, exist_ok=True)
+          open(os.path.join(d, "icon-1024.png"), "wb").write(png)
+          open("App/Assets.xcassets/Contents.json", "w").write(
+              json.dumps({"info": {"author": "xcode", "version": 1}}))
+          open(os.path.join(d, "Contents.json"), "w").write(json.dumps({
+              "images": [{"filename": "icon-1024.png", "idiom": "iphone",
+                          "scale": "1x", "size": "1024x1024"}],
+              "info": {"author": "xcode", "version": 1}}))
+          print("icon generated")
           PY
 
       - name: Install XcodeGen
         run: brew install xcodegen
 
-      - name: Generate Xcode project
+      - name: Generate project
         run: xcodegen generate
 
-      - name: Build (code signing disabled)
+      - name: Build unsigned app
         run: |
-          xcodebuild \
-            -project ChatKeyboard.xcodeproj \
-            -scheme ChatKeyboard \
-            -configuration Release \
-            -sdk iphoneos \
+          xcodebuild -project VibeLab.xcodeproj -scheme VibeLab \
+            -configuration Release -sdk iphoneos \
             -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            build
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" build
 
-      - name: Package unsigned IPA
+      - name: Package IPA
         run: |
-          APP_PATH="build/Build/Products/Release-iphoneos/ChatKeyboard.app"
-          if [ ! -d "$APP_PATH" ]; then
-            echo "找不到编译产物：$APP_PATH"
-            find build -name "*.app" -maxdepth 6 || true
-            exit 1
-          fi
-          # 确认键盘扩展已嵌入
-          ls -la "$APP_PATH/PlugIns" || echo "警告：PlugIns 目录不存在，键盘扩展可能未嵌入"
-          rm -rf Payload ChatKeyboard-unsigned.ipa
-          mkdir Payload
-          cp -R "$APP_PATH" Payload/
-          zip -r ChatKeyboard-unsigned.ipa Payload
-          ls -lh ChatKeyboard-unsigned.ipa
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/VibeLab.app Payload/
+          zip -r VibeLab-unsigned.ipa Payload
+          ls -lh VibeLab-unsigned.ipa
 
-      - name: Upload IPA artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: ChatKeyboard-unsigned-ipa
-          path: ChatKeyboard-unsigned.ipa
-          if-no-files-found: error
+          name: VibeLab-unsigned-ipa
+          path: VibeLab-unsigned.ipa
