@@ -24,7 +24,7 @@ struct ContentView: View {
     enum EditField: Identifiable {
         case frequency, intensity
         var id: Int { hashValue }
-        var title: String { self == .frequency ? "输入频率（1-30 次/秒）" : "输入强度（0-100）" }
+        var title: String { self == .frequency ? "输入频率（1-50 次/秒）" : "输入强度（0-100）" }
     }
 
     private let pink = Color(red: 1, green: 0.35, blue: 0.55)
@@ -143,8 +143,8 @@ struct ContentView: View {
     private var sliders: some View {
         VStack(spacing: 18) {
             sliderRow(title: "频率", valueText: "\(Int(frequency)) 次/秒",
-                      value: $frequency, range: 1...30, step: 1,
-                      low: "1", high: "30") { editField = .frequency; editText = "\(Int(frequency))" }
+                      value: $frequency, range: 1...50, step: 1,
+                      low: "1", high: "50") { editField = .frequency; editText = "\(Int(frequency))" }
             sliderRow(title: "强度", valueText: "\(Int(intensity))",
                       value: $intensity, range: 0...100, step: 1,
                       low: "0", high: "100") { editField = .intensity; editText = "\(Int(intensity))" }
@@ -305,7 +305,7 @@ struct ContentView: View {
         defer { editField = nil }
         guard let v = Double(editText) else { return }
         switch editField {
-        case .frequency: frequency = min(max(v.rounded(), 1), 30)
+        case .frequency: frequency = min(max(v.rounded(), 1), 50)
         case .intensity: intensity = min(max(v.rounded(), 0), 100)
         case .none: break
         }
