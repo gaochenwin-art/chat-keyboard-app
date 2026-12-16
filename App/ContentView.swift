@@ -155,9 +155,9 @@ struct ContentView: View {
                       value: $sharpness, range: 0...1, step: 0.01,
                       low: "柔和", high: "清脆", onTapValue: nil)
         }
-        .onChange(of: frequency) { _, _ in paramChanged() }
-        .onChange(of: intensity) { _, _ in paramChanged() }
-        .onChange(of: sharpness) { _, _ in paramChanged() }
+        .onChange(of: frequency) { _ in paramChanged() }
+        .onChange(of: intensity) { _ in paramChanged() }
+        .onChange(of: sharpness) { _ in paramChanged() }
     }
 
     private func sliderRow(title: String, valueText: String, value: Binding<Double>,
@@ -242,7 +242,7 @@ struct ContentView: View {
         }
         .padding(16)
         .background(RoundedRectangle(cornerRadius: 18).fill(.white.opacity(0.07)))
-        .onChange(of: backgroundKeepAlive) { _, on in
+        .onChange(of: backgroundKeepAlive) { on in
             if on && playing { keepAlive.start() }
             if !on { keepAlive.stop() }
         }
